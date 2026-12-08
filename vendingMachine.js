@@ -540,8 +540,16 @@ function finishArchiveReveal() {
   }, 7000);
 }
 
-// Size and fade the current slide, then schedule the next one.
-function showPlaceholderImage(imageIndex) { // Shows one picture or colored placeholder, fades it out, and schedules the next
+// Paint one black frame before swapping to the next slide.
+function paintIntroBlackout() {
+  return new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  });
+}
+
+// Keep the current image in place until its fade to black has finished.
+async function showPlaceholderImage(imageIndex) {
+  await paintIntroBlackout();
   if (imageIndex >= PLACEHOLDER_IMAGE_COLORS.length) {
     if (archiveEntries >= 3) activeSceneNumber = SCENE.BLOCKED_ENTRY; // Checks whether every placeholder has completed its cycle
     imageSequenceOverlay.style.setProperty("--intro-reveal-duration", `${GARDEN_REVEAL_DURATION}ms`); // Sets the garden reveal fade duration
@@ -562,38 +570,39 @@ function showPlaceholderImage(imageIndex) { // Shows one picture or colored plac
   const imageCardWidth = `min(${viewportPercent}vw, ${viewportPercent * firstImageRatio}dvh)`;
   const imageCardHeight = `min(${viewportPercent / firstImageRatio}vw, ${viewportPercent}dvh)`;
   const imageFadeDuration = Math.min(IMAGE_FADE_DURATION, imageDisplayDuration / 3); // Keeps fades visible without overwhelming shorter slides
-  currentImageCard.style.setProperty("--intro-fade-duration", `${imageFadeDuration}ms`); // Matches the CSS opacity transition to this slide's fade
-  currentImageCard.classList.remove("visible"); // Ensures this slide begins fully faded out
-  if (imageIndex < INTRO_IMAGE_PATHS.length) {
-    currentImageCard.classList.add("image-slide");
-    currentImageCard.style.width = "";
-    currentImageCard.style.height = "";
-    currentImageCard.style.backgroundColor = "transparent";
-    currentIntroImage.style.width = imageCardWidth;
-    currentIntroImage.style.height = imageCardHeight;
-    currentIntroImage.style.maxHeight = "none";
-    currentIntroImage.style.objectFit = "cover";
-    currentIntroImage.src = INTRO_IMAGE_PATHS[imageIndex];
-    currentIntroImage.hidden = false;
-  } else {
-    currentImageCard.classList.remove("image-slide");
-    currentImageCard.style.width = imageCardWidth; // Grows each placeholder until the seventh fills the screen width
-    currentImageCard.style.height = imageCardHeight; // Grows each placeholder until the seventh fills the screen height
-    currentImageCard.style.backgroundColor = PLACEHOLDER_IMAGE_COLORS[imageIndex]; // Assigns this slide's placeholder color
-    currentIntroImage.hidden = true;
-  }
-  requestAnimationFrame(function () { // Waits for the browser to apply the hidden starting state
-    requestAnimationFrame(function () { // Gives the browser another frame so the opacity transition can start cleanly
-      currentImageCard.classList.add("visible"); // Fades the colored placeholder in from black
-    }); // Ends the second animation-frame callback
-  }); // Ends the first animation-frame callback
+  currentImageCard.style.width = imageCardWidth;
+  currentImageCard.style.height = imageCardHeight;
+  currentImageCard.style.backgroundColor = PLACEHOLDER_IMAGE_COLORS[imageIndex];
+  currentIntroImage.style.display = "none";
 
-  setTimeout(function () { // Keeps this slide active until its fade-out should begin
-    currentImageCard.classList.remove("visible"); // Fades the colored placeholder back to black
-    setTimeout(function () { // Waits for the fade-out to finish before changing colors
-      showPlaceholderImage(imageIndex + 1); // Starts the next placeholder in order
-    }, imageFadeDuration); // Matches the wait to the CSS fade duration
-  }, imageDisplayDuration - imageFadeDuration); // Leaves the end of this slide's cycle for fading out
+  const path = INTRO_IMAGE_PATHS[imageIndex];
+  if (path) {
+    currentIntroImage.src = path;
+    try {
+      // Wait for the new image while the card is still fully transparent.
+      await currentIntroImage.decode();
+      currentImageCard.style.backgroundColor = "transparent";
+      currentIntroImage.style.width = imageCardWidth;
+      currentIntroImage.style.height = imageCardHeight;
+      currentIntroImage.style.maxHeight = "none";
+      currentIntroImage.style.objectFit = "cover";
+      currentIntroImage.style.display = "block";
+      currentIntroImage.hidden = false;
+    } catch {
+      // Use the original color placeholder if the image cannot be decoded.
+    }
+  }
+
+  const fade = imageFadeDuration / imageDisplayDuration;
+  const animation = currentImageCard.animate([
+    { opacity: 0, offset: 0 },
+    { opacity: 1, offset: fade },
+    { opacity: 1, offset: 1 - fade },
+    { opacity: 0, offset: 1 }
+  ], imageDisplayDuration);
+
+  await animation.finished;
+  showPlaceholderImage(imageIndex + 1);
 }
 
 // Update the active scene and draw it once per frame.
