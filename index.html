@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>3D Sketch</title>
+    <style>
+      html, body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+
+      canvas {
+        position: fixed;
+        inset: 0;
+        display: block;
+        z-index: 0;
+      }
+
+      /* Keeps p5.js's 3D canvas separate from the shop and transition overlays. */
+      #canvas-container {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+      }
+
+      #flash-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 3;
+        background: white;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #shop-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        overflow: auto;
+        box-sizing: border-box;
+        padding: clamp(12px, 4vw, 56px);
+        background: #e6eaf0;
+        color: #20252f;
+        color-scheme: light;
+        font-family: "Times New Roman", Times, serif;
+      }
+
+      #shop-overlay[hidden] {
+        display: none;
+      }
+
+      .shop-content {
+        width: min(100%, 1000px);
+        margin: 0 auto;
+      }
+
+      #shop-front {
+        overflow: hidden;
+        background: #c5c8cb;
+        box-shadow: 0 14px 33px #14294145;
+      }
+
+      .shop-banner {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .shop-products {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(8px, 2vw, 22px);
+        padding: clamp(8px, 2vw, 22px);
+      }
+
+      .shop-product {
+        min-width: 0;
+        display: grid;
+        grid-template-rows: minmax(2.4em, auto) 1fr auto;
+        gap: 10px;
+        padding: clamp(7px, 2vw, 22px);
+        border-radius: 9px;
+        background: white;
+        text-align: center;
+      }
+
+      .shop-product h2,
+      #shop-overlay p {
+        margin: 0;
+      }
+
+      .shop-product h2 {
+        color: #19283b;
+        font-size: clamp(.94rem, 2.4vw, 1.4rem);
+        font-weight: normal;
+      }
+
+      .shop-description {
+        min-height: 2.5em;
+        overflow-wrap: anywhere;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+
+      .shop-picture {
+        align-self: center;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: #e5e7e9;
+        color: #515960;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .shop-picture:hover {
+        background: #dce6ef;
+      }
+
+      .shop-product-image {
+        display: grid;
+        aspect-ratio: 5 / 3;
+        place-items: center;
+        padding: 4px;
+      }
+
+      .shop-picture img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 5 / 3;
+        object-fit: cover;
+      }
+
+      .shop-buy,
+      .shop-close,
+      #shop-return {
+        justify-self: center;
+        min-height: 44px;
+        padding: 8px clamp(5px, 1.5vw, 18px);
+        border: 0;
+        background: #791e29;
+        color: white;
+        font: normal clamp(.79rem, 2vw, 1rem) "Times New Roman", Times, serif;
+        cursor: pointer;
+      }
+
+      .shop-buy:enabled:hover,
+      .shop-close:hover,
+      #shop-return:hover {
+        background: #9bbcce;
+        color: #000;
+      }
+
+      .shop-buy:disabled {
+        background: #e6e7e8;
+        color: #494b4e;
+        cursor: default;
+      }
+
+      #shop-overlay button:focus-visible {
+        outline: 2px solid #155fbd;
+        outline-offset: 2px;
+      }
+
+      .shop-footer {
+        padding: 0 clamp(8px, 2vw, 22px) 18px;
+        text-align: center;
+      }
+
+      #shop-overlay dialog {
+        width: min(calc(100% - 32px), 420px);
+        max-height: calc(100vh - 32px);
+        overflow: auto;
+        border: 1px solid #aebfd3;
+        background: white;
+        color: #19283b;
+        padding: 24px;
+        text-align: center;
+        box-shadow: 0 18px 50px #0005;
+      }
+
+      #shop-overlay dialog::backdrop {
+        background: #1d1c1870;
+      }
+
+      #shop-overlay dialog p {
+        margin: 11px 0 23px;
+        color: #4e534f;
+      }
+
+      /* Creates the night-window room shown beyond Room B's door. */
+      #window-room-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        overflow: hidden;
+        background: #090812;
+        color: #eee5d5;
+        font-family: Georgia, "Times New Roman", serif;
+      }
+
+      #window-room-overlay[hidden] {
+        display: none;
+      }
+
+      .window-room {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse at 50% 45%, #302036 0, #171322 55%, #080910 100%);
+      }
+
+      .french-window {
+        position: absolute;
+        top: 5%;
+        left: 50%;
+        width: min(72vw, 1300px);
+        height: 82%;
+        transform: translateX(-50%);
+        perspective: 1200px;
+        border: clamp(12px, 1.4vw, 24px) solid #c9b99b;
+        background: #10152b;
+        box-shadow: 0 0 0 7px #34283a, 0 24px 70px #000b, inset 0 0 24px #000;
+        cursor: pointer;
+      }
+
+      .french-window:focus-visible {
+        outline: 3px solid #eee5d5;
+        outline-offset: 8px;
+      }
+
+      .window-view {
+        position: absolute;
+        inset: 8px;
+        overflow: hidden;
+        background: #071329;
+        pointer-events: none;
+      }
+
+      .night-sky {
+        position: absolute;
+        inset: 0 0 42%;
+        background: linear-gradient(180deg, #080e25 0%, #142448 68%, #3b3d59 100%);
+      }
+
+      .night-sky::before {
+        position: absolute;
+        inset: 0;
+        background-image:
+          radial-gradient(1.5px 1.5px at 12% 25%, #f5eddb 98%, transparent),
+          radial-gradient(1px 1px at 29% 42%, #d7d9ec 98%, transparent),
+          radial-gradient(1.5px 1.5px at 47% 18%, #f5eddb 98%, transparent),
+          radial-gradient(1px 1px at 68% 32%, #d7d9ec 98%, transparent),
+          radial-gradient(1.5px 1.5px at 86% 20%, #f5eddb 98%, transparent);
+        background-size: 290px 190px;
+        content: "";
+        opacity: 0.72;
+      }
+
+      .night-moon {
+        position: absolute;
+        top: 14%;
+        right: 18%;
+        width: clamp(34px, 4vw, 64px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: #eee8d8;
+        box-shadow: 0 0 22px 7px #e6e3d266, 0 0 90px 28px #bbc9ff38;
+      }
+
+      .night-sea {
+        position: absolute;
+        inset: 45% 0 0;
+        overflow: hidden;
+        background: linear-gradient(180deg, #35455f 0%, #152d48 20%, #071727 100%);
+      }
+
+      .night-sea::before {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(ellipse at 50% 0, #9bbbd526, transparent 62%);
+        animation: sea-shimmer 7s linear infinite;
+        content: "";
+      }
+
+      .sea-wavefront {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 100%;
+        height: 100px;
+        animation: wave-travel-to-horizon 8s linear infinite;
+        opacity: 0;
+        transform-origin: 50% 50%;
+        pointer-events: none;
+      }
+
+      .sea-wavefront:nth-child(2) {
+        animation-delay: 2.66s;
+      }
+
+      .sea-wavefront:nth-child(3) {
+        animation-delay: 5.33s;
+      }
+
+      .sea-wavefront path {
+        fill: none;
+        stroke: #c4e6f4;
+        stroke-linecap: round;
+        stroke-width: 3;
+        opacity: 0.72;
+        filter: drop-shadow(0 0 5px #bde8ff88);
+      }
+
+      .window-casement {
+        position: absolute;
+        z-index: 1;
+        top: 0;
+        bottom: 0;
+        width: 50%;
+        border: 8px solid #d4c6a8;
+        background:
+          linear-gradient(90deg, transparent 47%, #d4c6a8 49% 51%, transparent 53%),
+          linear-gradient(180deg, transparent 48%, #d4c6a8 49% 51%, transparent 52%),
+          linear-gradient(135deg, #a9c5d12e, #7195ae40);
+        box-shadow: inset 0 0 18px #dceeff38;
+        backface-visibility: hidden;
+        pointer-events: none;
+        transition: transform 900ms cubic-bezier(0.2, 0.75, 0.25, 1);
+      }
+
+      .window-casement-left {
+        left: 0;
+        transform-origin: left center;
+      }
+
+      .window-casement-right {
+        right: 0;
+        transform-origin: right center;
+      }
+
+      .french-window.is-open .window-casement-left {
+        transform: rotateY(-72deg);
+      }
+
+      .french-window.is-open .window-casement-right {
+        transform: rotateY(72deg);
+      }
+
+      .window-muntins {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+        background:
+          linear-gradient(90deg, transparent 24.7%, #d4c6a8 24.9% 25.3%, transparent 25.5% 49.7%, #d4c6a8 49.9% 50.3%, transparent 50.5% 74.7%, #d4c6a8 74.9% 75.3%, transparent 75.5%),
+          linear-gradient(180deg, transparent 54.5%, #d4c6a8 54.8% 55.5%, transparent 55.8%);
+        opacity: 0.88;
+        pointer-events: none;
+        transition: opacity 400ms ease;
+      }
+
+      .french-window.is-open .window-muntins {
+        opacity: 0;
+      }
+
+      .window-curtain {
+        position: absolute;
+        z-index: 2;
+        top: 2%;
+        bottom: 8%;
+        width: clamp(110px, 20vw, 360px);
+        background:
+          repeating-linear-gradient(
+            90deg,
+            #fff6 0 12%,
+            #ffffffc9 17%,
+            #e8edf388 26%,
+            #ffffffbb 35%,
+            #f2f4f988 45%
+          );
+        box-shadow: inset 0 0 30px #ffffff38, 0 8px 24px #0005;
+        clip-path: polygon(0 0, 100% 0, 91% 13%, 100% 28%, 88% 44%, 100% 61%, 89% 78%, 100% 100%, 0 100%);
+        transform-origin: top center;
+        opacity: 0.78;
+        backdrop-filter: blur(1px);
+      }
+
+      .window-curtain-left {
+        left: 0;
+        animation: curtain-billow-left 6s ease-in-out infinite alternate;
+      }
+
+      .window-curtain-right {
+        right: 0;
+        transform: scaleX(-1);
+        animation: curtain-billow-right 7s ease-in-out infinite alternate;
+      }
+
+      .window-open .window-curtain-left {
+        animation: curtain-wind-in-left 4s ease-in-out infinite alternate;
+      }
+
+      .window-open .window-curtain-right {
+        animation: curtain-wind-in-right 4.5s ease-in-out infinite alternate;
+      }
+
+      .window-sill {
+        position: absolute;
+        z-index: 3;
+        right: 8%;
+        bottom: 11%;
+        left: 8%;
+        height: 20px;
+        background: linear-gradient(180deg, #d0bd9b, #735f57);
+        box-shadow: 0 9px 22px #0009;
+      }
+
+      #swamp-retry { position: fixed !important; z-index: 25 !important; }
+
+      #window-room-restart, #swamp-retry {
+        position: absolute;
+        z-index: 4;
+        right: clamp(22px, 4vw, 60px);
+        bottom: clamp(22px, 4vh, 52px);
+        display: grid;
+        width: 68px;
+        height: 68px;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: #ff7a00;
+        color: white;
+        cursor: pointer;
+        animation: irregular-flash 2.7s linear infinite;
+        box-shadow: 0 0 16px #ff7a0080;
+      }
+
+      #window-room-restart[hidden], #swamp-retry[hidden] {
+        display: none;
+      }
+
+      #window-room-restart:hover, #swamp-retry:hover {
+        box-shadow: 0 0 24px #ff7a00c0;
+      }
+
+      #window-room-restart:focus-visible, #swamp-retry:focus-visible {
+        outline: 3px solid white;
+        outline-offset: 5px;
+      }
+
+      #window-room-restart svg, #swamp-retry svg {
+        width: 34px;
+        height: 34px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 2;
+      }
+
+      @keyframes wave-travel-to-horizon {
+        0% { top: 100%; opacity: 0; transform: scaleY(1); }
+        10% { opacity: 0.75; }
+        85% { opacity: 0.55; }
+        100% { top: -14%; opacity: 0; transform: scaleY(0.45); }
+      }
+
+      @keyframes sea-shimmer {
+        to { transform: translateY(31px); }
+      }
+
+      @keyframes curtain-billow-left {
+        from { transform: skewY(-1deg) scaleX(1); }
+        to { transform: skewY(2deg) scaleX(0.94); }
+      }
+
+      @keyframes curtain-billow-right {
+        from { transform: scaleX(-1) skewY(1deg); }
+        to { transform: scaleX(-1) skewY(-2deg) scaleX(0.94); }
+      }
+
+      @keyframes curtain-wind-in-left {
+        from { transform: translateX(0) skewY(-1deg); }
+        to { transform: translateX(18%) skewY(2deg) scaleX(0.94); }
+      }
+
+      @keyframes curtain-wind-in-right {
+        from { transform: translateX(0) scaleX(-1) skewY(1deg); }
+        to { transform: translateX(-18%) scaleX(-1) skewY(-2deg) scaleX(0.94); }
+      }
+
+      /* Covers the 3D sketch with black during the opening slideshow. */
+      #intro-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        display: grid;
+        place-items: center;
+        background: black;
+        transition: opacity var(--intro-reveal-duration, 900ms) ease-in-out;
+      }
+
+      /* Gradually reveals the garden underneath after the final picture fades out. */
+      #intro-overlay.revealing {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      /* Explicitly hides the slideshow when JavaScript marks it as finished. */
+      #intro-overlay[hidden] {
+        display: none;
+      }
+
+      /* Presents the archive title before the opening picture sequence begins. */
+      #start-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        display: grid;
+        place-items: center;
+        padding: 32px;
+        box-sizing: border-box;
+        background: #f3eddf;
+        color: #353129;
+        font-family: "Times New Roman", Times, serif;
+        text-align: center;
+        --archive-muted: #756d60;
+        --archive-rule: #b7ad9c;
+      }
+
+      /* Removes the landing page after the visitor starts the archive. */
+      #start-overlay[hidden] {
+        display: none;
+      }
+
+      /* Centers the title in the viewport and places the archive details below it. */
+      .start-content {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+        width: min(820px, 100%);
+        height: 100%;
+      }
+
+      /* Adds quiet document rules without crowding the archive title. */
+      .start-content::before,
+      .start-content::after {
+        position: absolute;
+        right: 0;
+        left: 0;
+        border-top: 1px solid var(--archive-rule);
+        content: "";
+      }
+
+      .start-content::before {
+        top: 0;
+      }
+
+      .start-content::after {
+        bottom: 48px;
+      }
+
+      /* Lifts the archive heading group above the footer rule on shorter screens. */
+      .archive-identifier {
+        position: absolute;
+        top: calc(50% - clamp(48px, 6vw, 72px));
+        right: 0;
+        left: 0;
+        transform: translateY(clamp(-64px, -10vh, -48px));
+        margin: 0;
+        color: var(--archive-muted);
+        font-family: Arial, sans-serif;
+        font-size: 0.75rem;
+        font-weight: normal;
+        letter-spacing: 0.14em;
+        line-height: 1.2;
+        text-transform: uppercase;
+      }
+
+      /* Scales the long archive title to fit narrow and wide screens. */
+      #start-title {
+        grid-row: 2;
+        align-self: center;
+        min-width: 0;
+        transform: translateY(clamp(-64px, -10vh, -48px));
+        margin: 0;
+        line-height: 1.12;
+      }
+
+      /* Fits the bold archive title inside its document column on wide screens. */
+      .start-title-main {
+        display: block;
+        font-size: min(4.5rem, 6vw);
+        font-weight: bold;
+        line-height: 1.02;
+        white-space: nowrap;
+      }
+
+      /* Places the subtitle box and start button below the centered title. */
+      .start-details {
+        grid-row: 3;
+        align-self: start;
+        min-width: 0;
+        transform: translateY(clamp(-64px, -10vh, -48px));
+        margin-top: 22px;
+      }
+
+      /* Frames the archive description in a simple document-style box. */
+      .start-subtitle {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
+        box-sizing: border-box;
+        margin: 0 auto;
+        padding: 12px 18px;
+        border: 1px solid var(--archive-rule);
+        font-size: clamp(1.5rem, 3.5vw, 2.5rem);
+        font-weight: normal;
+        line-height: 1.2;
+      }
+
+      /* Makes the orange start button flash in uneven bursts. */
+      #start-button {
+        min-width: 190px;
+        min-height: 60px;
+        margin-top: 18px;
+        padding: 16px 30px;
+        border: 0;
+        border-radius: 0;
+        background: #ff7a00;
+        color: white;
+        font: inherit;
+        font-size: 1.2rem;
+        cursor: pointer;
+        animation: irregular-flash 2.7s linear infinite;
+        box-shadow: 0 0 16px #ff7a0080;
+      }
+
+      /* Keeps the release identifier discreet beneath the lower document rule. */
+      .archive-footer {
+        position: absolute;
+        right: 0;
+        bottom: 7px;
+        left: 0;
+        margin: 0;
+        color: var(--archive-muted);
+        font-family: Arial, sans-serif;
+        font-size: 0.65rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      /* Varies the button's brightness with uneven pauses between flashes. */
+      @keyframes irregular-flash {
+        0%, 12%, 30%, 64%, 100% { opacity: 1; }
+        13%, 17% { opacity: 0.42; }
+        18%, 29% { opacity: 1; }
+        31%, 36% { opacity: 0.5; }
+        37%, 63% { opacity: 1; }
+        65%, 69% { opacity: 0.38; }
+        70%, 99% { opacity: 1; }
+      }
+
+      /* Keeps the flashing start button clearly outlined when keyboard-focused. */
+      #start-button:focus-visible {
+        outline: 3px solid #29251f;
+        outline-offset: 5px;
+      }
+
+      /* Holds either a full-image slide or a colored placeholder. */
+      #intro-card {
+        opacity: 0;
+        transition: opacity var(--intro-fade-duration, 500ms) linear;
+      }
+
+      /* Sizes image slides to their content so no placeholder frame surrounds them. */
+      #intro-card.image-slide {
+        width: fit-content;
+        height: fit-content;
+        background: transparent;
+      }
+
+      #intro-image {
+        display: block;
+        max-width: 100vw;
+        max-height: 100vh;
+        width: auto;
+        height: auto;
+      }
+
+      /* Makes the current placeholder fade up from black. */
+      #intro-card.visible {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+    <div id="flash-overlay" aria-hidden="true"></div>
+    <main id="shop-overlay" aria-label="Archive vending machine shop" hidden>
+      <div class="shop-content">
+        <section id="shop-front" aria-label="Vending touchscreen">
+          <img class="shop-banner" src="images/header.jpg" alt="" width="1545" height="419">
+          <div class="shop-products" id="shop-products"></div>
+        </section>
+        <div class="shop-footer">
+          <button id="shop-return" type="button">Return to the garden</button>
+        </div>
+      </div>
+      <dialog id="shop-product-details" aria-labelledby="shop-product-title">
+        <h2 id="shop-product-title"></h2>
+        <p class="shop-description"></p>
+        <form method="dialog"><button class="shop-close" autofocus>Close</button></form>
+      </dialog>
+      <dialog id="shop-loading" aria-label="Purchase in progress">
+        <span role="status">Loading…</span>
+      </dialog>
+      <dialog id="shop-success" aria-labelledby="shop-success-title">
+        <h2 id="shop-success-title">Purchase Successful</h2>
+        <p>Thank you for your patronage.</p>
+        <form method="dialog"><button class="shop-close" autofocus>OK</button></form>
+      </dialog>
+    </main>
+    <main id="window-room-overlay" aria-label="Night sea beyond the French window" hidden>
+      <div class="window-room">
+        <div class="french-window" role="button" tabindex="0" aria-label="Open the French window" aria-pressed="false" title="Open the French window">
+          <div class="window-view">
+            <div class="night-sky">
+              <span class="night-moon"></span>
+            </div>
+            <div class="night-sea">
+              <svg class="sea-wavefront" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 82 Q500 10 1000 82"></path>
+              </svg>
+              <svg class="sea-wavefront" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 82 Q500 10 1000 82"></path>
+              </svg>
+              <svg class="sea-wavefront" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 82 Q500 10 1000 82"></path>
+              </svg>
+            </div>
+            <span class="window-casement window-casement-left"></span>
+            <span class="window-casement window-casement-right"></span>
+            <div class="window-muntins"></div>
+          </div>
+        </div>
+        <div class="window-curtain window-curtain-left" aria-hidden="true"></div>
+        <div class="window-curtain window-curtain-right" aria-hidden="true"></div>
+        <div class="window-sill" aria-hidden="true"></div>
+
+      </div>
+      <button id="window-room-restart" type="button" aria-label="Return to the archive title" title="Restart the archive" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 11a8 8 0 0 0-14.8-4L3 10"></path>
+          <path d="M3 5v5h5"></path>
+          <path d="M4 13a8 8 0 0 0 14.8 4L21 14"></path>
+          <path d="M21 19v-5h-5"></path>
+        </svg>
+      </button>
+    </main>
+    <button id="swamp-retry" type="button" aria-label="Return to the archive title" title="Restart the archive" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11a8 8 0 0 0-14.8-4L3 10"></path>
+            <path d="M3 5v5h5"></path>
+            <path d="M4 13a8 8 0 0 0 14.8 4L21 14"></path>
+            <path d="M21 19v-5h-5"></path>
+          </svg>
+        </button>
+    <div id="start-overlay" aria-labelledby="start-title start-subtitle">
+      <div class="start-content">
+        <p class="archive-identifier">Digital Archive · Collection 317</p>
+        <h1 id="start-title" class="start-title-main">This Is How Things Were</h1>
+        <div class="start-details">
+          <p id="start-subtitle" class="start-subtitle">An Interactive Archive, transmitted from the Year 2026 to the Year 3026.</p>
+          <button id="start-button" type="button">Enter the Archive</button>
+        </div>
+        <p class="archive-footer">Archive Version 3107041712</p>
+      </div>
+    </div>
+    <div id="intro-overlay" aria-hidden="true" hidden>
+      <div id="intro-card"></div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/p5.min.js"></script>
+    <script src="./vendingMachine.js"></script>
+  </body>
+</html>
