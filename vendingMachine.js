@@ -1324,7 +1324,12 @@ function drawGardenSky(isRoomB) {
     tint(179, 113, 118);
     texture(duskSkyTexture);
   }
-  plane(10000, 7000); // massive plane covering the entire background
+  // p5 1.11.3 projects the full canvas at its default eye distance of 800.
+  const visibleScale = skyDistanceFromCamera / 800 * 1.02;
+  const sky = isRoomB ? otherDawnSkyTexture : duskSkyTexture;
+  const aspect = sky.width / sky.height;
+  const planeHeight = visibleScale * Math.max(height, width / aspect);
+  plane(planeHeight * aspect, planeHeight);
   pop();
 }
 
