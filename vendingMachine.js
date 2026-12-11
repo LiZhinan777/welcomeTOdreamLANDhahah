@@ -29,6 +29,7 @@ let fadeToWater = false;
 let sceneFadeColor = "#fff";
 let windowBlackoutUntil = null;
 let archiveTitleAnimation;
+let gardenNavigationHint;
 let archiveEntries = 0;
 let swampRetryButton;
 let swampRetryTimer;
@@ -59,8 +60,8 @@ let currentIntroImage;
 let isImageSequencePlaying = true; // Keeps camera and click controls disabled until all seven slides finish
 
 //[const] stands for constant, and it does what [let] does, but the value is unchangable.
-const FIRST_IMAGE_DURATION = 7000; // 7 seconds
-const LAST_IMAGE_DURATION = 1200; // 1.2 seconds
+const FIRST_IMAGE_DURATION = 3000; // 3 seconds
+const LAST_IMAGE_DURATION = 700; // 0.7 seconds
 const IMAGE_FADE_DURATION = 500; // 0.5 seconds
 const GARDEN_REVEAL_DURATION = 500; // 2D to 3D
 const WINDOW_ROOM_RESTART_BUTTON_DELAY = 10000;
@@ -74,7 +75,6 @@ const SHOP_PRODUCTS = [
 const INTRO_IMAGE_PATHS = [
   "images/1.jpg",
   "images/2.jpg",
-  "images/3.png",
   "images/4.png",
   "images/5.jpg?v=cbc5ba6b",
   "images/6.jpg",
@@ -84,7 +84,6 @@ const INTRO_IMAGE_PATHS = [
 const PLACEHOLDER_IMAGE_COLORS = [
   "#823823", // Placeholders for now                                 DRAW!
   "#86744b",
-  "#225727",
   "#20577f",
   "#9376ae",
   "#522838",
@@ -530,7 +529,10 @@ function beginArchiveSequence() { // Replaces the landing page with the opening 
 // Enable the garden controls, or reveal the blocked passage on the third visit.
 function finishArchiveReveal() {
   isImageSequencePlaying = false;
-  if (archiveEntries < 3) return;
+  if (archiveEntries < 3) {
+    if (activeSceneNumber === SCENE.GRASS_GARDEN) showGardenNavigationHint();
+    return;
+  }
   activeSceneNumber = SCENE.BLOCKED_ENTRY;
   if (!swampRetryButton) return;
   swampRetryButton.hidden = true;
@@ -538,6 +540,28 @@ function finishArchiveReveal() {
   setTimeout(function () {
     if (activeSceneNumber === SCENE.BLOCKED_ENTRY) swampRetryButton.hidden = false;
   }, 7000);
+}
+
+// Show the movement control until the visitor starts walking.
+function showGardenNavigationHint() {
+  if (typeof document === "undefined" || !document.body) return;
+  if (!gardenNavigationHint) {
+    gardenNavigationHint = document.createElement("p");
+    gardenNavigationHint.textContent = "press the up arrow to navigate";
+    gardenNavigationHint.style.cssText =
+      'position:fixed;left:50%;bottom:clamp(22px,7vh,76px);transform:translateX(-50%);' +
+      'width:max-content;max-width:90vw;margin:0;z-index:100;pointer-events:none;' +
+      'color:white;text-align:center;font:clamp(13px,1.45vw,20px)/1.4 Georgia,serif;' +
+      'letter-spacing:0.075em;text-shadow:0 1px 5px #000,0 0 10px #000';
+    document.body.appendChild(gardenNavigationHint);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      gardenNavigationHint.animate([
+        {opacity:1, offset:0}, {opacity:0.67, offset:0.19}, {opacity:1, offset:0.32},
+        {opacity:0.82, offset:0.58}, {opacity:0.95, offset:0.76}, {opacity:1, offset:1}
+      ], {duration:2400, iterations:Infinity});
+    }
+  }
+  gardenNavigationHint.hidden = false;
 }
 
 // Paint one black frame before swapping to the next slide.
@@ -550,7 +574,7 @@ function paintIntroBlackout() {
 // Keep the current image in place until its fade to black has finished.
 async function showPlaceholderImage(imageIndex) {
   await paintIntroBlackout();
-  if (imageIndex >= PLACEHOLDER_IMAGE_COLORS.length) {
+  if (imageIndex >= INTRO_IMAGE_PATHS.length) {
     if (archiveEntries >= 3) activeSceneNumber = SCENE.BLOCKED_ENTRY; // Checks whether every placeholder has completed its cycle
     imageSequenceOverlay.style.setProperty("--intro-reveal-duration", `${GARDEN_REVEAL_DURATION}ms`); // Sets the garden reveal fade duration
     imageSequenceOverlay.classList.add("revealing"); // Fades the black overlay away to uncover the 3D scene gradually
@@ -562,9 +586,9 @@ async function showPlaceholderImage(imageIndex) {
     return; // Stops because there are no more slides
   }
 
-  const imageSequenceProgress = imageIndex / (PLACEHOLDER_IMAGE_COLORS.length - 1); // Measures this image's position in the sequence
+  const imageSequenceProgress = imageIndex / (INTRO_IMAGE_PATHS.length - 1); // Measures this image's position in the sequence
   const imageDisplayDuration = FIRST_IMAGE_DURATION +
-    (LAST_IMAGE_DURATION - FIRST_IMAGE_DURATION) * imageSequenceProgress; // Shortens each slide evenly from 3s to 1s
+    (LAST_IMAGE_DURATION - FIRST_IMAGE_DURATION) * imageSequenceProgress; // Shortens each slide evenly from 3s to 0.7s
   const viewportPercent = 70 + 30 * imageSequenceProgress;
   const firstImageRatio = 1726 / 1198;
   const imageCardWidth = `min(${viewportPercent}vw, ${viewportPercent * firstImageRatio}dvh)`;
@@ -642,6 +666,7 @@ function updateCameraFromKeyboard() {
   if (activeSceneNumber !== SCENE.GRASS_GARDEN && activeSceneNumber !== SCENE.WATER_GARDEN) return;
 
   if (keyIsDown(UP_ARROW)) {
+    if (gardenNavigationHint) gardenNavigationHint.hidden = true;
     hasCameraRouteStarted = true;
     const atVendingRoute = selectedCameraRoute === "vending";
     const openingTurn = selectedCameraRoute === "roomB" && cameraRouteDistance < ROOM_B_MANHOLE_TURN_LENGTH;
@@ -1420,6 +1445,7 @@ function restartArchive() {
 
 // Restore the initial camera and title while keeping the archive visit count.
 function resetArchiveToTitle() {
+  if (gardenNavigationHint) gardenNavigationHint.hidden = true;
   if (windowRoomRestartTimer !== null) {
     clearTimeout(windowRoomRestartTimer);
     windowRoomRestartTimer = null;
@@ -2077,6 +2103,27 @@ function drawSwampWater() {
   pop();
 }
 
+// Move small, pulsing fireflies along independent paths above the marsh.
+function drawSwampFireflies() {
+  const time = millis() / 1000;
+  push();
+  noLights();
+  for (let i = 0; i < 29; i++) {
+    const x = ((i * 151 + 83) % 930) - 465 + 23 * Math.sin(time * 0.8 + i * 2.8);
+    const y = 48 - ((i * 53) % 170) + 12 * Math.sin(time * 1.15 + i * 1.9);
+    const z = 85 - ((i * 127 + 15) % 970) + 18 * Math.cos(time * 0.63 + i * 2.2);
+    const pulse = Math.max(0, Math.sin(time * (1.1 + i % 4 * 0.11) + i * 2.1)) ** 2;
+    if (pulse < 0.06) continue;
+    stroke(208, 245, 124, 38 * pulse);
+    strokeWeight(10);
+    point(x, y, z);
+    stroke(247, 255, 176, 235 * pulse);
+    strokeWeight(2.8);
+    point(x, y, z);
+  }
+  pop();
+}
+
 // Draw the marsh at night with scattered trees and stars.
 function drawSwamp() {
   background(7, 15, 37);
@@ -2100,6 +2147,7 @@ function drawSwamp() {
     const [x, z] = trees[i];
     drawGardenTree(x, z, 700 + i);
   }
+  drawSwampFireflies();
 }
 
 // Close the third visit's path with a wall while keeping the original sky.
