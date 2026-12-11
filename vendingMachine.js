@@ -75,6 +75,7 @@ const SHOP_PRODUCTS = [
 const INTRO_IMAGE_PATHS = [
   "images/1.jpg",
   "images/2.jpg",
+  "images/3.png?v=accb2407",
   "images/4.png",
   "images/5.jpg?v=cbc5ba6b",
   "images/6.jpg",
@@ -84,6 +85,7 @@ const INTRO_IMAGE_PATHS = [
 const PLACEHOLDER_IMAGE_COLORS = [
   "#823823", // Placeholders for now                                 DRAW!
   "#86744b",
+  "#225727",
   "#20577f",
   "#9376ae",
   "#522838",
