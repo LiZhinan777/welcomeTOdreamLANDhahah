@@ -625,6 +625,24 @@
         line-height: 1.2;
       }
 
+      .archive-navigation {
+        margin: 16px auto 0;
+        color: var(--archive-muted);
+        font: 0.72rem/1.55 Arial, sans-serif;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .archive-navigation kbd {
+        display: inline-block;
+        min-width: 1.5em;
+        margin: 0 0.25em;
+        border: 1px solid var(--archive-rule);
+        color: var(--archive-ink, #302b23);
+        font: inherit;
+        text-align: center;
+      }
+
       /* Makes the orange start button flash in uneven bursts. */
       #start-button {
         min-width: 190px;
@@ -779,6 +797,7 @@
         <div class="start-details">
           <p id="start-subtitle" class="start-subtitle">An Interactive Archive, transmitted from the Year 2026 to the Year 3026.</p>
           <button id="start-button" type="button">Enter the Archive</button>
+          <p class="archive-navigation">Press the Up Arrow <kbd aria-hidden="true">↑</kbd> to navigate</p>
         </div>
         <p class="archive-footer">Archive Version 3107041712</p>
       </div>
