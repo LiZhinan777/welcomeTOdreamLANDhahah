@@ -56,7 +56,8 @@ let archiveTitlePage;
 let archiveBeginButton;
 let imageSequenceOverlay; // Stores the black HTML layer used to cover the sketch during the opening
 let currentImageCard;
-let currentIntroImage;
+let introImagesReady;
+let introImages = [];
 let isImageSequencePlaying = true; // Keeps camera and click controls disabled until all seven slides finish
 
 //[const] stands for constant, and it does what [let] does, but the value is unchangable.
@@ -306,18 +307,14 @@ function bindArchiveStart() {
   imageSequenceOverlay = document.getElementById("intro-overlay");
   currentImageCard = document.getElementById("intro-card");
 
-  if (currentImageCard) {
-    currentIntroImage = document.createElement("img");
-    currentIntroImage.id = "intro-image";
-    currentIntroImage.alt = "";
-    currentIntroImage.hidden = true;
-    currentImageCard.appendChild(currentIntroImage);
-  }
+  // Load and decode the slides while the title is visible.
+  introImagesReady = currentImageCard ? Promise.all(INTRO_IMAGE_PATHS.map(loadIntroImage)) : Promise.resolve([]);
 
-  startButton.addEventListener("click", function (event) {
+  startButton.addEventListener("click", async function (event) {
     event.preventDefault();
     if (startButton.disabled) return;
     startButton.disabled = true;
+    introImages = await introImagesReady;
     if (archiveTitlePage?.animate) {
       archiveTitleAnimation = archiveTitlePage.animate(
         [{ filter: "brightness(1)" }, { filter: "brightness(0)" }],
@@ -328,6 +325,20 @@ function bindArchiveStart() {
       beginArchiveSequence();
     }
   });
+}
+
+// Keep the decoded element so swapping it in never waits on an image request.
+async function loadIntroImage(path) {
+  if (!path) return null;
+  const image = document.createElement("img");
+  image.alt = "";
+  image.src = path;
+  try {
+    await image.decode();
+    return image;
+  } catch {
+    return null; // Use the slide's color if the image fails to load.
+  }
 }
 
 // Wire the title screen as soon as the HTML is ready, independently of p5.
@@ -598,26 +609,9 @@ async function showPlaceholderImage(imageIndex) {
   const imageFadeDuration = Math.min(IMAGE_FADE_DURATION, imageDisplayDuration / 3); // Keeps fades visible without overwhelming shorter slides
   currentImageCard.style.width = imageCardWidth;
   currentImageCard.style.height = imageCardHeight;
-  currentImageCard.style.backgroundColor = PLACEHOLDER_IMAGE_COLORS[imageIndex];
-  currentIntroImage.style.display = "none";
-
-  const path = INTRO_IMAGE_PATHS[imageIndex];
-  if (path) {
-    currentIntroImage.src = path;
-    try {
-      // Wait for the new image while the card is still fully transparent.
-      await currentIntroImage.decode();
-      currentImageCard.style.backgroundColor = "transparent";
-      currentIntroImage.style.width = imageCardWidth;
-      currentIntroImage.style.height = imageCardHeight;
-      currentIntroImage.style.maxHeight = "none";
-      currentIntroImage.style.objectFit = "cover";
-      currentIntroImage.style.display = "block";
-      currentIntroImage.hidden = false;
-    } catch {
-      // Use the original color placeholder if the image cannot be decoded.
-    }
-  }
+  const image = introImages[imageIndex];
+  currentImageCard.style.backgroundColor = image ? "transparent" : PLACEHOLDER_IMAGE_COLORS[imageIndex];
+  currentImageCard.replaceChildren(...(image ? [image] : []));
 
   const fade = imageFadeDuration / imageDisplayDuration;
   const animation = currentImageCard.animate([
