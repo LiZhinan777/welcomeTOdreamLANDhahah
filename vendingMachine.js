@@ -1967,8 +1967,9 @@ function createDispensingScene() {
     }
     drawHand(offset);
 
-    const extension = Math.max(0, Math.min(1, (time - 850) / 335));
-    const retraction = Math.max(0, Math.min(1, (time - 1320) / 355));
+    // Map each time interval to a progress value clamped between 0 and 1.
+    const extension = map(time, 850, 1185, 0, 1, true);
+    const retraction = map(time, 1320, 1675, 0, 1, true);
     // Accelerate toward the fingers, then pull back quickly and slow near the nozzle.
     drawGel(extension ** 2.4 * (1 - retraction) ** 2.6);
     ctx.restore();
@@ -2090,7 +2091,7 @@ function enterSwamp() {
 function updateSwampCamera() {
   const up = keyIsDown(UP_ARROW);
   if (!isWhiteFlashTransitioning && up && !wasSwimKeyDown) {
-    const lift = Math.max(0, 1 - swimHeight / 480);
+    const lift = map(swimHeight, 0, 480, 1, 0, true);
     swimThrust = Math.min(1800, swimThrust + 1400 * lift);
   }
   wasSwimKeyDown = up;
