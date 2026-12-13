@@ -191,7 +191,88 @@
         color: #4e534f;
       }
 
-      /* Creates the night-window room shown beyond Room B's door. */
+      /* Scales the drawing and the animated window together. */
+      #window-study-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        background: #070b12;
+      }
+
+      #window-study-overlay[hidden] {
+        display: none;
+      }
+
+      .window-study-drawing {
+        position: relative;
+        width: min(100vw, calc(100dvh * 1200 / 720));
+        aspect-ratio: 1200 / 720;
+        filter: var(--window-moonlight);
+      }
+
+      .window-study-drawing canvas {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+      }
+
+      .study-far-window {
+        position: absolute;
+        container-type: inline-size;
+        box-shadow: 0 0 0 6px #34283a, 0 8px 24px #0009;
+        background: #c9b99b;
+      }
+
+      .study-far-window .window-view {
+        inset: 3%;
+      }
+
+      .study-far-window .night-moon { width: 10cqw; }
+      .study-far-window .window-casement { border-width: 1.6cqw; }
+      /* The distant window stays still. Its close-up retains the animations. */
+      .study-far-window .window-curtain,
+      .study-far-window .night-sea::before {
+        animation: none;
+      }
+
+      .study-far-window .window-curtain { width: 21%; bottom: 4%; }
+      .study-far-window .sea-wavefront {
+        height: 24%;
+        top: 16%;
+        animation: none;
+        opacity: 0.43;
+      }
+
+      .study-far-window .sea-wavefront:nth-child(2) { top: 43%; }
+      .study-far-window .sea-wavefront:nth-child(3) { top: 71%; }
+
+      /* Covers the far window without changing its appearance. */
+      #window-study-window {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        width: 100%;
+        height: 100%;
+        min-width: 24px;
+        min-height: 24px;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        cursor: pointer;
+      }
+
+      #window-study-window:focus-visible {
+        outline: 2px solid #d8e2f4;
+        outline-offset: 3px;
+      }
+
+      /* The existing close-up of the French window. */
+      :root {
+        --window-moonlight: sepia(0.24) hue-rotate(155deg) saturate(1.28) brightness(0.72);
+      }
+
       #window-room-overlay {
         position: fixed;
         inset: 0;
@@ -210,6 +291,7 @@
         position: absolute;
         inset: 0;
         overflow: hidden;
+        filter: var(--window-moonlight);
         background:
           radial-gradient(ellipse at 50% 45%, #302036 0, #171322 55%, #080910 100%);
       }
@@ -219,7 +301,7 @@
         top: 5%;
         left: 50%;
         width: min(72vw, 1300px);
-        height: 82%;
+        height: 82vh;
         transform: translateX(-50%);
         perspective: 1200px;
         border: clamp(12px, 1.4vw, 24px) solid #c9b99b;
@@ -744,6 +826,14 @@
         <form method="dialog"><button class="shop-close" autofocus>OK</button></form>
       </dialog>
     </main>
+    <main id="window-study-overlay" aria-label="Kitchen and study" hidden>
+      <div class="window-study-drawing">
+        <canvas id="window-study-canvas" width="1200" height="720" role="img" aria-label="A narrow moonlit room with an empty white table, chairs including one with a fluffy white cushion, a sink on the left, and bookshelves on the right."></canvas>
+        <div class="study-far-window">
+          <button id="window-study-window" type="button" aria-label="Approach the French window" disabled></button>
+        </div>
+      </div>
+    </main>
     <main id="window-room-overlay" aria-label="Night sea beyond the French window" hidden>
       <div class="window-room">
         <div class="french-window" role="button" tabindex="0" aria-label="Open the French window" aria-pressed="false" title="Open the French window">
@@ -805,6 +895,7 @@
       <div id="intro-card"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/p5.min.js"></script>
-    <script src="./vendingMachine.js?v=20261212-intro-timing"></script>
+    <script src="./windowStudy.js?v=20261213-left-doorway"></script>
+    <script src="./vendingMachine.js?v=20261213-left-doorway"></script>
   </body>
 </html>
