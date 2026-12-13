@@ -8,7 +8,8 @@ const SCENE = {
   DISPENSER: 5,
   SWAMP: 6,
   BLOCKED_ENTRY: 7,
-  NOT_FOUND: 8
+  NOT_FOUND: 8,
+  WINDOW_STUDY: 9
 };
 let activeSceneNumber = SCENE.GRASS_GARDEN;
 // The same overlay handles both black and white scene fades.
@@ -48,6 +49,8 @@ let shopProductGrid;
 let shopProductDetails;
 let shopLoadingDialog;
 let shopSuccessDialog;
+let windowStudyElement;
+let windowStudyWindow;
 let windowRoomElement;
 let frenchWindowElement;
 let windowRoomRestartButton;
@@ -398,10 +401,27 @@ function setup() {
     shopSuccessDialog.close();
     if (purchasedShopProduct) startDispensingFromShop();
   });
-  // Apply the moonlight color and attach the French window controls.
+  // The window across the study opens the existing close-up.
+  windowStudyElement = document.getElementById("window-study-overlay");
+  windowStudyWindow = document.getElementById("window-study-window");
+  windowStudyWindow.addEventListener("click", function () {
+    if (activeSceneNumber === SCENE.WINDOW_STUDY && !isWhiteFlashTransitioning) {
+      fadeToScene("windowRoom", "#000");
+    }
+  });
+
+  // Reuse the close-up's sea, casements, and curtains in the distant window.
   windowRoomElement = document.getElementById("window-room-overlay");
-  const windowRoom = windowRoomElement?.querySelector(".window-room");
-  if (windowRoom) windowRoom.style.filter = "sepia(0.24) hue-rotate(155deg) saturate(1.28) brightness(0.72)";
+  const farWindow = windowStudyWindow.parentElement;
+  for (const part of windowRoomElement.querySelectorAll(".window-view, .window-curtain")) {
+    const copy = part.cloneNode(true);
+    copy.setAttribute("aria-hidden", "true");
+    farWindow.prepend(copy);
+  }
+  drawWindowStudy(document.getElementById("window-study-canvas"), farWindow,
+    windowRoomElement.querySelector(".french-window"));
+
+  // Attach the existing close-up controls.
   if (windowRoomElement) windowRoomElement.style.backgroundColor = "#152b52";
   frenchWindowElement = document.querySelector(".french-window");
   windowRoomRestartButton = document.getElementById("window-room-restart");
@@ -1412,7 +1432,7 @@ function mousePressed() {
   if (red(clickDetectionCanvas.get(mouseX, mouseY)) > 128) { // Checks if the pixel under the mouse cursor is red
     // Only the colored object under the cursor can open the next scene.
     if (selectedCameraRoute === "vending") fadeToScene("shop", "#fff");
-    else if (selectedCameraRoute === "roomB") fadeToScene("windowRoom", "#000");
+    else if (selectedCameraRoute === "roomB") fadeToScene("windowStudy", "#000");
     else if (selectedCameraRoute === "swamp") fadeToScene("swamp", "#000");
     else fadeToScene("manholeScene", "#000");
   }
@@ -1456,6 +1476,7 @@ function resetArchiveToTitle() {
   swampRetryTimer = null;
   if (swampRetryButton) swampRetryButton.hidden = true;
   windowRoomRestartButton.hidden = true;
+  windowStudyElement.hidden = true;
   windowRoomElement.hidden = true;
   shopPageElement.hidden = true;
   activeSceneNumber = SCENE.GRASS_GARDEN;
@@ -1483,10 +1504,12 @@ function resetArchiveToTitle() {
 function updateWhiteFlashTransition() { // Animates the white flash fade-in, room swap, and fade-out
   if (!isWhiteFlashTransitioning) return; // Exits if no transition is active
 
+  const slowBlackout = ["windowStudy", "windowRoom", "swamp"].includes(sceneToShowAfterFlash);
+  const slowReveal = [SCENE.WINDOW_STUDY, SCENE.WINDOW_ROOM, SCENE.SWAMP].includes(activeSceneNumber);
   let fadeStep = 12;
-  if (sceneToShowAfterFlash === "windowRoom" || sceneToShowAfterFlash === "swamp") {
+  if (slowBlackout) {
     fadeStep = 255 * deltaTime / 650;
-  } else if ((activeSceneNumber === SCENE.WINDOW_ROOM || activeSceneNumber === SCENE.SWAMP) && whiteFlashDirection === -1) {
+  } else if (slowReveal && whiteFlashDirection === -1) {
     fadeStep = 255 * deltaTime / 1600;
   }
   whiteFlashOpacity += fadeStep * whiteFlashDirection;
@@ -1535,14 +1558,19 @@ function updateWhiteFlashTransition() { // Animates the white flash fade-in, roo
       shopPageElement.hidden = true;
     } else if (sceneToShowAfterFlash === "restart") {
       resetArchiveToTitle();
-    } else if (sceneToShowAfterFlash === "windowRoom" || sceneToShowAfterFlash === "swamp") {
+    } else if (slowBlackout) {
       if (windowBlackoutUntil === null) windowBlackoutUntil = millis() + 250;
       if (millis() < windowBlackoutUntil) return;
       windowBlackoutUntil = null;
       if (sceneToShowAfterFlash === "swamp") {
         enterSwamp();
+      } else if (sceneToShowAfterFlash === "windowStudy") {
+        activeSceneNumber = SCENE.WINDOW_STUDY;
+        windowStudyWindow.disabled = true;
+        windowStudyElement.hidden = false;
       } else {
         activeSceneNumber = SCENE.WINDOW_ROOM;
+        windowStudyElement.hidden = true;
         windowRoomElement.hidden = false;
         windowRoomRestartButton.hidden = true;
         if (windowRoomRestartTimer !== null) clearTimeout(windowRoomRestartTimer);
@@ -1563,6 +1591,12 @@ function updateWhiteFlashTransition() { // Animates the white flash fade-in, roo
     whiteFlashOpacity = 0; // Clamps opacity at minimum (0)
     isWhiteFlashTransitioning = false; // Marks the transition as complete
     fadeToWater = false;
+    if (activeSceneNumber === SCENE.WINDOW_STUDY) {
+      windowStudyWindow.disabled = false;
+      windowStudyWindow.focus({ preventScroll: true });
+    } else if (activeSceneNumber === SCENE.WINDOW_ROOM) {
+      frenchWindowElement.focus({ preventScroll: true });
+    }
   }
 }
 
